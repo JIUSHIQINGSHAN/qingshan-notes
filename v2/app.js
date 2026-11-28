@@ -5,26 +5,63 @@
   const themeButton = $('[data-theme-toggle]');
   const preference = matchMedia('(prefers-color-scheme: dark)');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let chosenTheme = null;
-  try {
-    const saved = localStorage.getItem('qs-space-theme');
-    if (saved === 'light' || saved === 'dark') chosenTheme = saved;
-  } catch { /* The site also works when browser storage is disabled. */ }
+  // Preserve the early choice if storage becomes unreadable before this script loads.
+  let chosenTheme = document.documentElement.dataset.themePreference || null;
+  delete document.documentElement.dataset.themePreference;
+  let unsavedTheme = false;
+  function refreshThemePreference() {
+    // A failed write must not undo this document's explicit choice on return.
+    if (!unsavedTheme) {
+      try {
+        const saved = localStorage.getItem('qs-space-theme');
+        chosenTheme = saved === 'light' || saved === 'dark' ? saved : null;
+      } catch { /* Keep the current choice when browser storage cannot be read. */ }
+    }
+    applyTheme(chosenTheme || (preference.matches ? 'dark' : 'light'));
+  }
 
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
+    themeButton.disabled = false;
     themeButton.setAttribute('aria-pressed', String(theme === 'dark'));
     themeButton.setAttribute('aria-label', theme === 'dark' ? '切换为日间模式' : '切换为夜间模式');
-    $('meta[name="theme-color"]').content = theme === 'dark' ? '#14231f' : '#f5f6f2';
+    const color = $('meta[name="theme-color"]');
+    color.content = theme === 'dark' ? '#14231f' : '#f5f6f2';
+    color.removeAttribute('media');
   }
-  applyTheme(chosenTheme || (preference.matches ? 'dark' : 'light'));
+  refreshThemePreference();
   themeButton.addEventListener('click', () => {
     chosenTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     applyTheme(chosenTheme);
-    try { localStorage.setItem('qs-space-theme', chosenTheme); } catch {}
+    try {
+      localStorage.setItem('qs-space-theme', chosenTheme);
+      unsavedTheme = false;
+    } catch { unsavedTheme = true; }
+    saveViewState();
   });
   preference.addEventListener('change', event => {
     if (!chosenTheme) applyTheme(event.matches ? 'dark' : 'light');
+  });
+  addEventListener('storage', event => {
+    if (event.key !== null && event.key !== 'qs-space-theme') return;
+    try { if (event.storageArea !== localStorage) return; } catch { return; }
+    // Keep this document's explicit choice when it could not be persisted.
+    refreshThemePreference();
+  });
+
+  // A shorter paper layout can clamp the screen's scroll position while printing.
+  let printView = null;
+  addEventListener('beforeprint', () => {
+    printView = { x: scrollX, y: scrollY, focus: document.activeElement };
+  });
+  addEventListener('afterprint', () => {
+    const view = printView;
+    printView = null;
+    if (!view) return;
+    requestAnimationFrame(() => {
+      if (view.focus?.isConnected) view.focus.focus({ preventScroll: true });
+      scrollTo({ left: view.x, top: view.y, behavior: 'instant' });
+    });
   });
 
   const poses = {
@@ -34,39 +71,97 @@
   };
   const poseOrder = Object.keys(poses);
   let heroPose = 'front';
+  let studioPose = 'front';
+  function saveViewState(scope, name) {
+    try {
+      const saved = history.state?.qsSpace;
+      // Keep the other view's last success while a rebuilt image is still decoding.
+      const view = {
+        hero: Object.hasOwn(poses, saved?.hero) ? saved.hero : heroPose,
+        studio: Object.hasOwn(poses, saved?.studio) ? saved.studio : studioPose,
+        theme: chosenTheme
+      };
+      if (scope) view[scope] = name;
+      history.replaceState({ ...history.state, qsSpace: view }, '');
+    } catch { /* History storage may be unavailable; keep the current page usable. */ }
+  }
   let heroRequest = 0;
+  let heroPoseAnimation = null;
+  function finishHeroPoseAnimation() {
+    const animation = heroPoseAnimation;
+    heroPoseAnimation = null;
+    if (animation && ['running', 'pending', 'paused'].includes(animation.playState)) animation.finish();
+  }
+  reducedMotion.addEventListener('change', event => {
+    if (event.matches) finishHeroPoseAnimation();
+  });
   let studioRequest = 0;
   const imageCache = new Map();
-  function loadImage(source) {
-    if (!imageCache.has(source)) {
+  const heroControls = $('.pose-switch');
+  const studioControls = $('.studio-controls');
+  heroControls.setAttribute('aria-busy', 'false');
+  studioControls.setAttribute('aria-busy', 'false');
+  $('[data-next-pose]').disabled = false;
+  // Let the browser choose a display candidate; original files remain available.
+  const originalWidths = { front: 1296, side: 1126, back: 1228 };
+  function poseSources(name) {
+    return './assets/penguin-' + name + '-480.webp 480w, ./assets/penguin-' + name + '-768.webp 768w, ' + poses[name].file + ' ' + originalWidths[name] + 'w';
+  }
+  function loadImage(name, target) {
+    const sizes = target.sizes || Math.ceil(target.getBoundingClientRect().width) + 'px';
+    const key = name + '/' + sizes + '/' + devicePixelRatio + '/' + Math.ceil(target.getBoundingClientRect().width);
+    if (!imageCache.has(key)) {
       const promise = new Promise((resolve, reject) => {
         const image = new Image();
-        image.onload = () => resolve(image);
+        image.onload = async () => {
+          try { await image.decode(); resolve({ sizes, srcset: poseSources(name) }); }
+          catch (error) { reject(error); }
+        };
         image.onerror = () => reject(new Error('Image unavailable'));
-        image.src = source;
+        image.sizes = sizes;
+        image.srcset = poseSources(name);
+        image.src = poses[name].file;
       });
-      imageCache.set(source, promise);
-      promise.catch(() => imageCache.delete(source));
+      imageCache.set(key, promise);
+      promise.catch(() => imageCache.delete(key));
     }
-    return imageCache.get(source);
+    return imageCache.get(key);
   }
   async function setHeroPose(name) {
     if (!poses[name]) return;
     const request = ++heroRequest;
     const pose = poses[name];
+    const status = $('[data-pose-status]');
+    heroControls.setAttribute('aria-busy', 'true');
+    status.textContent = '正在加载' + pose.label + '视角…';
     try {
-      await loadImage(pose.file);
+      const loaded = await loadImage(name, $('#hero-penguin'));
       if (request !== heroRequest) return;
       const image = $('#hero-penguin');
+      image.sizes = loaded.sizes;
+      image.srcset = loaded.srcset;
       image.src = pose.file;
+      // The selected candidate was decoded before this synchronous UI commit.
       image.alt = '穿着祥云青衫的小企鹅，' + pose.label + '视角';
       heroPose = name;
+      saveViewState('hero', name);
       $$('[data-pose]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.pose === name)));
-      $('[data-pose-status]').textContent = '当前为' + pose.label + '视角';
+      status.textContent = '当前为' + pose.label + '视角';
+      finishHeroPoseAnimation();
       if (!reducedMotion.matches && image.animate) {
-        image.animate([{ opacity: .4, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 240, easing: 'ease-out' });
+        const animation = image.animate([{ opacity: .4, transform: 'translateY(5px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 240, easing: 'ease-out' });
+        heroPoseAnimation = animation;
+        animation.addEventListener('finish', () => {
+          if (heroPoseAnimation === animation) heroPoseAnimation = null;
+        }, { once: true });
       }
-    } catch { notify('这个角度暂时加载不了，请稍后再试。'); }
+    } catch {
+      if (request !== heroRequest) return;
+      status.textContent = pose.label + '视角加载失败，仍显示' + poses[heroPose].label + '，可再次选择重试。';
+      notify('这个角度暂时加载不了，请稍后再试。');
+    } finally {
+      if (request === heroRequest) heroControls.setAttribute('aria-busy', 'false');
+    }
   }
   $$('[data-pose]').forEach(button => button.addEventListener('click', () => setHeroPose(button.dataset.pose)));
   $('[data-next-pose]').addEventListener('click', () => setHeroPose(poseOrder[(poseOrder.indexOf(heroPose) + 1) % poseOrder.length]));
@@ -74,23 +169,78 @@
   async function setStudioPose(name) {
     if (!poses[name]) return;
     const request = ++studioRequest;
+    const status = $('[data-studio-status]');
+    studioControls.setAttribute('aria-busy', 'true');
+    status.textContent = '正在加载' + poses[name].label + '视角…';
     try {
-      await loadImage(poses[name].file);
+      const loaded = await loadImage(name, $('#studio-penguin'));
       if (request !== studioRequest) return;
       const image = $('#studio-penguin');
+      image.sizes = loaded.sizes;
+      image.srcset = loaded.srcset;
       image.src = poses[name].file;
+      // The selected candidate was decoded before this synchronous UI commit.
       image.alt = '青衫企鹅，' + poses[name].label + '视角';
+      studioPose = name;
+      saveViewState('studio', name);
       $('[data-original-image]').href = poses[name].file;
       $$('[data-studio-pose]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.studioPose === name)));
-      $('[data-studio-status]').textContent = poses[name].note;
-    } catch { notify('这个角度暂时加载不了，请稍后再试。'); }
+      status.textContent = poses[name].note;
+    } catch {
+      if (request !== studioRequest) return;
+      status.textContent = '这个角度暂时加载不了，仍保留上一视角，可再次选择重试。';
+      notify('这个角度暂时加载不了，请稍后再试。');
+    } finally {
+      if (request === studioRequest) studioControls.setAttribute('aria-busy', 'false');
+    }
   }
   $$('[data-studio-pose]').forEach(button => button.addEventListener('click', () => setStudioPose(button.dataset.studioPose)));
 
+  // A deliberate wheel input during an in-flight native fragment scroll takes control back.
+  let fragmentNavigationCandidate = false;
+  let fragmentScrollPending = false;
+  let fragmentScrollStartY = 0;
+  document.addEventListener('click', event => {
+    const link = event.target.closest?.('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (!target) return;
+    const style = getComputedStyle(document.documentElement);
+    const pad = parseFloat(style.scrollPaddingTop) || 0;
+    const targetY = Math.max(0, Math.min(document.documentElement.scrollHeight - innerHeight, target.getBoundingClientRect().top + scrollY - pad));
+    if (Math.abs(targetY - scrollY) <= 1) return;
+    fragmentNavigationCandidate = true;
+    fragmentScrollPending = false;
+    fragmentScrollStartY = scrollY;
+  }, true);
+  addEventListener('scroll', () => {
+    if (fragmentNavigationCandidate && Math.abs(scrollY - fragmentScrollStartY) > 1) fragmentScrollPending = true;
+  }, { passive: true });
+  addEventListener('scrollend', () => { fragmentNavigationCandidate = false; fragmentScrollPending = false; });
+  addEventListener('wheel', event => {
+    if (!fragmentScrollPending || (!event.deltaX && !event.deltaY)) return;
+    fragmentNavigationCandidate = false;
+    fragmentScrollPending = false;
+    if (event.cancelable) event.preventDefault();
+    const scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? parseFloat(getComputedStyle(document.body).lineHeight) || 24
+      : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? innerHeight : 1;
+    scrollTo({
+      left: scrollX + event.deltaX * scale,
+      top: scrollY + event.deltaY * scale,
+      behavior: 'instant'
+    });
+  }, { capture: true, passive: false });
+
   const openers = new WeakMap();
+  const navigatingDialogs = new WeakSet();
   let priorOverflow = '';
+  let leaving = false;
+  let shareRequest = 0;
   function openDialog(dialog, opener) {
     if (!dialog || dialog.open) return;
+    // Opening a dialog supersedes any clipboard result still in flight.
+    shareRequest++;
     openers.set(dialog, opener || document.activeElement);
     priorOverflow = document.body.style.overflow;
     dialog.showModal();
@@ -98,6 +248,20 @@
     dialog.querySelector('[data-close-dialog]')?.focus();
   }
   $$('[data-open-dialog]').forEach(button => button.addEventListener('click', () => openDialog(document.getElementById(button.dataset.openDialog), button)));
+  // A shorter viewport must keep the active control inside the modal's scrollport.
+  addEventListener('resize', () => {
+    requestAnimationFrame(() => {
+      const focused = document.activeElement;
+      const dialog = focused?.closest('dialog[open]');
+      if (!dialog) return;
+      const bounds = dialog.getBoundingClientRect();
+      const rect = focused.getBoundingClientRect();
+      const top = bounds.top + dialog.clientTop + 8;
+      const bottom = bounds.top + dialog.clientTop + dialog.clientHeight - 8;
+      if (rect.top < top) dialog.scrollTop += rect.top - top;
+      else if (rect.bottom > bottom) dialog.scrollTop += rect.bottom - bottom;
+    });
+  });
   $$('dialog').forEach(dialog => {
     dialog.querySelector('[data-close-dialog]')?.addEventListener('click', () => dialog.close());
     dialog.addEventListener('keydown', event => {
@@ -116,7 +280,8 @@
     dialog.addEventListener('close', () => {
       document.body.style.overflow = priorOverflow;
       const opener = openers.get(dialog);
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      const navigating = navigatingDialogs.delete(dialog);
+      if (!leaving && !navigating && opener?.isConnected) opener.focus({ preventScroll: true });
     });
     let startedOutside = false;
     const outside = event => {
@@ -124,11 +289,18 @@
       return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
     };
     dialog.addEventListener('pointerdown', event => { startedOutside = outside(event); });
+    // Touch click coordinates can retain the start point; also check the release.
+    dialog.addEventListener('pointerup', event => { startedOutside = startedOutside && outside(event); });
+    dialog.addEventListener('pointercancel', () => { startedOutside = false; });
     dialog.addEventListener('click', event => {
       if (event.target === dialog && startedOutside && outside(event)) dialog.close();
       startedOutside = false;
     });
-    dialog.querySelectorAll('[data-close-on-link]').forEach(link => link.addEventListener('click', () => dialog.close()));
+    dialog.querySelectorAll('[data-close-on-link]').forEach(link => link.addEventListener('click', event => {
+      // Let an in-page navigation keep the browser's sequential focus starting point.
+      if (!event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) navigatingDialogs.add(dialog);
+      dialog.close();
+    }));
   });
 
   let toastTimer;
@@ -139,18 +311,77 @@
     toast.classList.add('visible');
     toastTimer = setTimeout(() => toast.classList.remove('visible'), 3200);
   }
+  // Preserve the successful UI for this history entry; the browser owns scroll restoration.
+  addEventListener('pagehide', () => {
+    leaving = true;
+    shareRequest++;
+    // A pending image must not commit after this document has left and later resumes.
+    heroRequest++;
+    studioRequest++;
+    heroControls.setAttribute('aria-busy', 'false');
+    studioControls.setAttribute('aria-busy', 'false');
+    $('[data-pose-status]').textContent = '当前为' + poses[heroPose].label + '视角';
+    $('[data-studio-status]').textContent = poses[studioPose].note;
+    $$('dialog[open]').forEach(dialog => dialog.close());
+    document.body.style.overflow = priorOverflow;
+    clearTimeout(toastTimer);
+    $('[data-toast]').classList.remove('visible');
+    $('[data-toast]').textContent = '';
+  });
+  addEventListener('pageshow', event => {
+    leaving = false;
+    if (event.persisted) {
+      refreshThemePreference();
+      restoreViewState();
+    }
+  });
+  function restoreViewState() {
+    try {
+      const saved = history.state?.qsSpace;
+      if (saved) {
+        // Theme preference belongs to storage/current memory, not an old history entry.
+        if (Object.hasOwn(poses, saved.hero) && saved.hero !== heroPose) setHeroPose(saved.hero);
+        if (Object.hasOwn(poses, saved.studio) && saved.studio !== studioPose) setStudioPose(saved.studio);
+      }
+    } catch { /* Restore is optional when history access is blocked. */ }
+  }
+  restoreViewState();
+
   $('[data-copy-link]').addEventListener('click', async event => {
+    const opener = event.currentTarget;
+    const request = ++shareRequest;
     const canonical = $('link[rel="canonical"]').href;
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(canonical);
+      if (leaving || request !== shareRequest) return;
       notify('网址已复制，欢迎把这里分享给朋友。');
     } catch {
+      if (leaving || request !== shareRequest) return;
       const input = $('#share-url');
       input.value = canonical;
-      openDialog($('#share-dialog'), event.currentTarget);
+      openDialog($('#share-dialog'), opener);
       input.focus();
       input.select();
     }
   });
+
+  // Keep a reading link visible if interactions arrive while it has focus.
+  if ($('.no-script-reading').contains(document.activeElement)) {
+    document.documentElement.dataset.keepReading = 'true';
+    const readingFocus = document.activeElement;
+    const fragment = location.hash;
+    addEventListener('load', () => {
+      // A deferred fragment jump can run after the reader has already tabbed on.
+      if (fragment && location.hash === fragment &&
+          document.activeElement === document.getElementById(fragment.slice(1))) {
+        readingFocus.focus();
+      }
+    }, { once: true });
+  }
+  $$('[data-open-dialog], [data-pose], [data-copy-link]').forEach(button => {
+    button.disabled = false;
+  });
+  $('[data-interaction-status]').textContent = '互动已就绪，也可以继续阅读介绍，或直接查看图片与公开项目。';
+  document.documentElement.dataset.interactionsReady = 'true';
 })();

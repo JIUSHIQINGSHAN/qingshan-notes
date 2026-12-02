@@ -451,7 +451,7 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .no-script-reading p { max-width: none; margin: 2mm 0; font-size: 10pt; }
   a[href] { overflow-wrap: anywhere; }
   a[href^='https://']::after { content: ' (' attr(href) ')'; font-size: 9pt; font-weight: 400; }
-  .no-script-reading a::after { content: ' (https://jiushiqingshan.github.io/qingshan-notes/v2/' attr(href) ')'; font-size: 8pt; }
+  .no-script-reading a::after { content: ' (https://15081945.xyz/v2/' attr(href) ')'; font-size: 8pt; }
   .projects-section { padding: 5mm 0; background: transparent; }
   .section-heading { display: block; margin-bottom: 4mm; }
   .section-heading h2 { margin: 0; font-size: 19pt; }

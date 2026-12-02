@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "projects": [
+    {
+      "name": "qingshan-notes",
+      "url": "https://github.com/JIUSHIQINGSHAN/qingshan-notes",
+      "description": "水墨风个人网站与阅读札记。"
+    },
+    {
+      "name": "qoder-switch",
+      "url": "https://github.com/JIUSHIQINGSHAN/qoder-switch",
+      "description": "使用 Tauri 与 Rust 构建的 Qoder 多账号切换桌面应用。"
+    },
+    {
+      "name": "Lantai",
+      "url": "https://github.com/JIUSHIQINGSHAN/Lantai",
+      "description": "面向 Agent 的 AI 思想引擎，围绕遗忘曲线、分轨衰减与知识演化。"
+    }
+  ]
+}

@@ -62,6 +62,33 @@
         <div class="character-caption"><span class="handwritten">很高兴，在这里遇见你。</span><span class="caption-line"></span></div>
         <div class="pose-switch" role="group" aria-label="企鹅视角"><button type="button" disabled data-pose="front" aria-label="正面视角" aria-pressed="true">01 正</button><button type="button" disabled data-pose="side" aria-label="侧面视角" aria-pressed="false">02 侧</button><button type="button" disabled data-pose="back" aria-label="背面视角" aria-pressed="false">03 背</button><span>换个角度 ↻</span></div>
         <span class="pose-status" data-pose-status role="status" aria-live="polite">当前为正面视角</span>
+        <button class="realms-toggle" type="button" data-realms-toggle aria-label="展开五境图" aria-expanded="false" aria-controls="five-realms-map" disabled><span class="realm-toggle-label">展开五境图</span><span aria-hidden="true">↗</span></button>
+        <div class="five-realms-map" id="five-realms-map" hidden>
+          <svg class="realm-terrain" viewBox="0 0 700 650" preserveAspectRatio="none" fill="none" role="img" aria-label="围绕青衫企鹅展开的五境地图与等高线">
+            <g class="terrain-contours" aria-hidden="true">
+              <path d="M42 180c36-84 131-130 257-116 122 13 193 70 238 139 40 63 34 151-16 208-53 60-151 82-266 68-119-15-211-69-231-148-14-57-8-111 18-151Z"/>
+              <path d="M77 189c33-66 112-102 215-91 98 10 158 57 197 112 32 45 29 112-12 158-44 49-124 67-221 55-99-12-173-54-190-119-12-42-7-82 11-115Z"/>
+              <path d="M116 199c26-49 89-76 166-67 73 8 120 43 149 84 24 33 21 80-9 113-33 37-93 51-166 42-74-9-130-40-143-88-9-31-5-61 3-84Z"/>
+              <path d="M156 213c21-31 63-48 114-42 49 5 81 29 101 56 17 24 14 56-7 78-24 26-65 36-115 30-49-6-86-26-95-59-6-21-4-43 2-63Z"/>
+              <path d="M20 298c44-25 92-25 135-2m389-98c40 20 78 56 105 98M26 436c45 31 96 46 145 43m357-14c54-17 101-48 139-91"/>
+            </g>
+            <path class="realm-route" data-realm-route aria-hidden="true" pathLength="1" d=""/>
+            <circle class="realm-origin" cx="350" cy="325" r="5" aria-hidden="true"/>
+          </svg>
+          <div class="realm-nodes" role="group" aria-label="五个项目节点">
+            <button class="realm-node realm-node-lantai" type="button" data-realm-node="lantai" aria-pressed="false">兰台</button>
+            <button class="realm-node realm-node-router" type="button" data-realm-node="router" aria-pressed="false">10Router</button>
+            <button class="realm-node realm-node-init" type="button" data-realm-node="init" aria-pressed="false">项目初始化</button>
+            <button class="realm-node realm-node-suite" type="button" data-realm-node="suite" aria-pressed="false">开发便携包</button>
+            <button class="realm-node realm-node-space" type="button" data-realm-node="space" aria-pressed="false">青衫个人空间</button>
+          </div>
+          <aside class="realm-signature" data-realm-card hidden aria-labelledby="realm-signature-title">
+            <span class="realm-signature-kicker" data-realm-kicker></span>
+            <h3 id="realm-signature-title" data-realm-title></h3>
+            <p data-realm-line></p>
+            <a data-realm-link href="https://github.com/JIUSHIQINGSHAN/Lantai" target="_blank" rel="noopener noreferrer">去 GitHub 看看 <span aria-hidden="true">↗</span></a>
+          </aside>
+        </div>
       </div>
 
       <div class="hero-content">

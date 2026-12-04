@@ -395,6 +395,91 @@
     }
   });
 
+  const realmsToggle = $('[data-realms-toggle]');
+  const realmsMap = $('#five-realms-map');
+  const realmRoute = $('[data-realm-route]');
+  const realmCard = $('[data-realm-card]');
+  const realmProjects = {
+    lantai: { name: '兰台', kind: 'AI · MEMORY ENGINE', line: '给 AI 一个靠得住的长期记忆', url: 'https://github.com/JIUSHIQINGSHAN/Lantai' },
+    router: { name: '10Router', kind: 'AI · GATEWAY', line: '在一个地方连上各家模型，额度与用量一眼看清。', url: 'https://github.com/JIUSHIQINGSHAN/10router' },
+    init: { name: '项目初始化', kind: 'PROJECT-INIT · HANDOFF', line: '换一个 AI 接手，也能马上读懂项目的来龙去脉。', url: 'https://github.com/JIUSHIQINGSHAN/project-init' },
+    suite: { name: '开发便携包', kind: 'DEV-SUITE · TOOLKIT', line: '一份装好就能带走的开发工具箱，中文菜单点数字就能用。', url: 'https://github.com/JIUSHIQINGSHAN/dev-suite' },
+    space: { name: '青衫个人空间', kind: 'QINGSHAN · PERSONAL SPACE', line: '企鹅、项目和一些小互动，一点点长成更像自己的样子。', url: 'https://github.com/JIUSHIQINGSHAN/qingshan-notes' }
+  };
+  let selectedRealm = null;
+  let realmOpenFrame = 0;
+  function setRealmsOpen(open) {
+    realmsToggle.setAttribute('aria-expanded', String(open));
+    realmsToggle.setAttribute('aria-label', open ? '收起五境图' : '展开五境图');
+    realmsToggle.querySelector('.realm-toggle-label').textContent = open ? '收起五境图' : '展开五境图';
+    realmsToggle.querySelector('span[aria-hidden="true"]').textContent = open ? '↙' : '↗';
+    realmsMap.classList.toggle('instant-motion', reducedMotion.matches);
+    if (!open) {
+      cancelAnimationFrame(realmOpenFrame);
+      realmsMap.classList.remove('is-open');
+      realmsMap.hidden = true;
+      realmCard.hidden = true;
+      realmsMap.classList.remove('has-selection');
+      $('[data-character-stage]').classList.remove('has-realm-card');
+      selectedRealm = null;
+      realmRoute.setAttribute('d', '');
+      $$('[data-realm-node]').forEach(button => button.setAttribute('aria-pressed', 'false'));
+      return;
+    }
+    realmsMap.hidden = false;
+    if (reducedMotion.matches) {
+      realmsMap.classList.add('is-open');
+      return;
+    }
+    realmsMap.classList.remove('is-open');
+    cancelAnimationFrame(realmOpenFrame);
+    realmOpenFrame = requestAnimationFrame(() => realmsMap.classList.add('is-open'));
+  }
+  function drawRealmRoute(button) {
+    const svg = $('.realm-terrain');
+    const svgBounds = svg.getBoundingClientRect();
+    const nodeBounds = button.getBoundingClientRect();
+    if (!svgBounds.width || !svgBounds.height) return;
+    const endX = ((nodeBounds.left + nodeBounds.width / 2 - svgBounds.left) / svgBounds.width) * 700;
+    const endY = ((nodeBounds.top + nodeBounds.height / 2 - svgBounds.top) / svgBounds.height) * 650;
+    const startX = 350, startY = 325;
+    const dx = endX - startX, dy = endY - startY;
+    const distance = Math.hypot(dx, dy);
+    const bend = Math.min(76, distance * .17) * (dx < 0 ? -1 : 1);
+    const controlOneX = startX + dx * .28 - dy / (distance || 1) * bend;
+    const controlOneY = startY + dy * .28 + dx / (distance || 1) * bend;
+    const controlTwoX = startX + dx * .74 - dy / (distance || 1) * bend;
+    const controlTwoY = startY + dy * .74 + dx / (distance || 1) * bend;
+    realmRoute.setAttribute('d', `M ${startX} ${startY} C ${controlOneX.toFixed(1)} ${controlOneY.toFixed(1)}, ${controlTwoX.toFixed(1)} ${controlTwoY.toFixed(1)}, ${endX.toFixed(1)} ${endY.toFixed(1)}`);
+  }
+  function selectRealm(id, button) {
+    const project = realmProjects[id];
+    if (!project) return;
+    selectedRealm = id;
+    $$('[data-realm-node]').forEach(node => node.setAttribute('aria-pressed', String(node === button)));
+    realmCard.className = 'realm-signature realm-signature--' + id;
+    realmCard.hidden = false;
+    $('[data-character-stage]').classList.add('has-realm-card');
+    $('[data-realm-kicker]').textContent = project.kind;
+    $('[data-realm-title]').textContent = project.name;
+    $('[data-realm-line]').textContent = project.line;
+    $('[data-realm-link]').href = project.url;
+    realmsMap.classList.add('has-selection');
+    drawRealmRoute(button);
+    // A changed destination gets a fresh, short line reveal without blocking another tap.
+    realmRoute.style.strokeDashoffset = '1';
+    if (reducedMotion.matches) {
+      realmRoute.style.strokeDashoffset = '0';
+    } else {
+      requestAnimationFrame(() => {
+        if (selectedRealm === id) realmRoute.style.strokeDashoffset = '0';
+      });
+    }
+  }
+  realmsToggle.addEventListener('click', () => setRealmsOpen(realmsToggle.getAttribute('aria-expanded') !== 'true'));
+  $$('[data-realm-node]').forEach(button => button.addEventListener('click', () => selectRealm(button.dataset.realmNode, button)));
+  realmsToggle.disabled = false;
+
   // Keep a reading link visible if interactions arrive while it has focus.
   if ($('.no-script-reading').contains(document.activeElement)) {
     document.documentElement.dataset.keepReading = 'true';

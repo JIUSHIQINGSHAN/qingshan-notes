@@ -97,6 +97,8 @@
   });
   let studioRequest = 0;
   const imageCache = new Map();
+  // Slow pose requests stop on their own instead of spinning the loading state forever.
+  const IMAGE_TIMEOUT = 15000;
   const heroControls = $('.pose-switch');
   const studioControls = $('.studio-controls');
   heroControls.setAttribute('aria-busy', 'false');
@@ -113,11 +115,26 @@
     if (!imageCache.has(key)) {
       const promise = new Promise((resolve, reject) => {
         const image = new Image();
-        image.onload = async () => {
-          try { await image.decode(); resolve({ sizes, srcset: poseSources(name) }); }
-          catch (error) { reject(error); }
+        let settled = false;
+        const settle = (ok, error) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (ok) resolve({ sizes, srcset: poseSources(name) });
+          else reject(error);
         };
-        image.onerror = () => reject(new Error('Image unavailable'));
+        // A stalled request must release its cache slot so the next choice retries fresh.
+        const timer = setTimeout(() => {
+          image.onload = null;
+          image.onerror = null;
+          image.src = '';
+          settle(false, new Error('Image timed out'));
+        }, IMAGE_TIMEOUT);
+        image.onload = async () => {
+          try { await image.decode(); settle(true); }
+          catch (error) { settle(false, error); }
+        };
+        image.onerror = () => settle(false, new Error('Image unavailable'));
         image.sizes = sizes;
         image.srcset = poseSources(name);
         image.src = poses[name].file;
@@ -134,6 +151,9 @@
     const status = $('[data-pose-status]');
     heroControls.setAttribute('aria-busy', 'true');
     status.textContent = '正在加载' + pose.label + '视角…';
+    const slowHint = setTimeout(() => {
+      if (request === heroRequest) status.textContent = '网络有点慢，仍在加载' + pose.label + '视角…';
+    }, 4000);
     try {
       const loaded = await loadImage(name, $('#hero-penguin'));
       if (request !== heroRequest) return;
@@ -155,11 +175,14 @@
           if (heroPoseAnimation === animation) heroPoseAnimation = null;
         }, { once: true });
       }
-    } catch {
+    } catch (error) {
       if (request !== heroRequest) return;
-      status.textContent = pose.label + '视角加载失败，仍显示' + poses[heroPose].label + '，可再次选择重试。';
+      status.textContent = error?.message === 'Image timed out'
+        ? '等了一会儿还没加载出来，已停下，仍显示' + poses[heroPose].label + '，可再点一次重试。'
+        : pose.label + '视角加载失败，仍显示' + poses[heroPose].label + '，可再次选择重试。';
       notify('这个角度暂时加载不了，请稍后再试。');
     } finally {
+      clearTimeout(slowHint);
       if (request === heroRequest) heroControls.setAttribute('aria-busy', 'false');
     }
   }
@@ -172,6 +195,9 @@
     const status = $('[data-studio-status]');
     studioControls.setAttribute('aria-busy', 'true');
     status.textContent = '正在加载' + poses[name].label + '视角…';
+    const slowHint = setTimeout(() => {
+      if (request === studioRequest) status.textContent = '网络有点慢，仍在加载' + poses[name].label + '视角…';
+    }, 4000);
     try {
       const loaded = await loadImage(name, $('#studio-penguin'));
       if (request !== studioRequest) return;
@@ -186,11 +212,14 @@
       $('[data-original-image]').href = poses[name].file;
       $$('[data-studio-pose]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.studioPose === name)));
       status.textContent = poses[name].note;
-    } catch {
+    } catch (error) {
       if (request !== studioRequest) return;
-      status.textContent = '这个角度暂时加载不了，仍保留上一视角，可再次选择重试。';
+      status.textContent = error?.message === 'Image timed out'
+        ? '等了一会儿还没加载出来，已停下，仍保留上一视角，可再点一次重试。'
+        : '这个角度暂时加载不了，仍保留上一视角，可再次选择重试。';
       notify('这个角度暂时加载不了，请稍后再试。');
     } finally {
+      clearTimeout(slowHint);
       if (request === studioRequest) studioControls.setAttribute('aria-busy', 'false');
     }
   }

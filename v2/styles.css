@@ -80,7 +80,7 @@ nav { display: flex; gap: 30px; align-items: center; font-size: 12px; }
 nav a, nav button { padding: 7px 0; border: 0; background: none; position: relative; }
 nav a::after, nav button::after { content: ''; position: absolute; bottom: 0; left: 0; width: 0; height: 1px; background: var(--coral); transition: width .22s; }
 nav a:hover::after, nav button:hover::after { width: 100%; }
-.icon-button { display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; width: 38px; height: 38px; }
+.icon-button { display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: transparent; width: 38px; height: 38px; position: relative; }
 .theme-toggle svg { width: 17px; height: 17px; }
 .theme-toggle .sun-icon { display: none; }
 [data-theme='dark'] .theme-toggle .sun-icon { display: block; }
@@ -110,7 +110,7 @@ nav a:hover::after, nav button:hover::after { width: 100%; }
 .handwritten { font: 21px/1.4 Qingshan, 'KaiTi', serif; letter-spacing: .07em; color: var(--muted); transform: rotate(-4deg); }
 .caption-line { width: 55px; height: 1px; background: var(--line); transform: rotate(-4deg); }
 .pose-switch { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.pose-switch button { width: 33px; height: 29px; border: 1px solid transparent; border-radius: 50%; background: none; font-size: 10px; color: var(--muted); transition: color .2s, background .2s; }
+.pose-switch button { min-width: 33px; height: 29px; border: 1px solid transparent; border-radius: 15px; background: none; font-size: 10px; color: var(--muted); padding: 0 9px; white-space: nowrap; transition: color .2s, background .2s; }
 .pose-switch button[aria-pressed='true'] { color: var(--ink); border-color: var(--line); background: var(--surface); }
 .pose-switch span { font-size: 10px; color: var(--muted); margin-left: 13px; letter-spacing: .05em; }
 .pose-status { display: block; min-height: 1.8em; margin-top: 8px; text-align: center; font-size: 10px; color: var(--muted); }
@@ -225,6 +225,8 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
 .project-link { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--ink); }
 .project-link>span { color: var(--mint); font-size: 17px; transition: transform .2s; }
 .project-link:hover>span { transform: translate(3px,-3px); }
+.project-title-link { color: inherit; transition: color .2s; }
+.project-title-link:hover { color: var(--mint-text); }
 .hello-section { display: grid; grid-template-columns: .9fr 1.3fr; position: relative; align-items: center; padding-top: 56px; padding-bottom: 55px; gap: 50px; }
 .hello-character { justify-self: center; position: relative; width: 270px; height: 260px; }
 .hello-character::before { content: ''; position: absolute; inset: 20px; border-radius: 50%; background: var(--mint-soft); }
@@ -340,8 +342,10 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .brand-words strong { font-size: 15px; }
   .brand-words small { font-size: 6px; letter-spacing: .13em; margin-top: 2px; }
   .header-right { gap: 16px; }
-  nav { font-size: 10px; gap: 15px; }
+  nav { font-size: 14px; gap: 15px; }
+  nav a::before, nav button::before { content: ''; position: absolute; inset: -9px -8px; }
   .icon-button { width: 31px; height: 31px; }
+  .icon-button::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
   .theme-toggle svg { width: 15px; height: 15px; }
   .hero { display: flex; flex-direction: column; gap: 0; padding: 16px 0 35px; min-height: auto; }
   .character-stage { width: 100%; min-height: auto; height: 354px; align-self: center; }
@@ -358,7 +362,7 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .handwritten { font-size: 16px; }
   .caption-line { width: 28px; }
   .pose-switch { gap: 5px; }
-  .pose-switch button { width: 30px; height: 26px; font-size: 9px; }
+  .pose-switch button { min-width: 30px; height: 26px; font-size: 9px; padding: 0 7px; }
   .pose-switch span { margin-left: 8px; font-size: 9px; }
   .cloud-lines { bottom: 10%; left: 0; width: 100%; }
   .hero-content { width: 100%; padding-top: 25px; }
@@ -369,14 +373,14 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .title-name i { font-size: 30px; }
   .title-message { font-size: 28px; line-height: 1.5; }
   .title-message br { display: initial; }
-  .hero-description { font-size: 12px; margin-bottom: 22px; text-align: center; }
+  .hero-description { font-size: 13px; margin-bottom: 22px; text-align: center; }
   .portal-grid { gap: 9px; }
   .portal-card { padding: 14px 16px 13px; border-radius: 8px; }
   .portal-card strong { font-size: 16px; }
   .portal-top { margin-bottom: 7px; }
   .portal-top small { font-size: 7px; }
   .portal-top svg { width: 21px; height: 21px; }
-  .portal-bottom { font-size: 10px; }
+  .portal-bottom { font-size: 12px; }
   .hero-footnote { margin-top: 20px; font-size: 9px; }
   .hero-footnote>span { font-size: 6px; letter-spacing: .08em; }
   .projects-section { padding: 42px 0 48px; }
@@ -392,7 +396,7 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .project-title { flex-direction: row; align-items: baseline; justify-content: space-between; }
   .project-title h3 { font-size: 18px; }
   .project-kind { font-size: 9px; }
-  .project-copy>p { font-size: 12px; margin: 11px 0 16px; }
+  .project-copy>p { font-size: 14px; margin: 11px 0 16px; }
   .memory-sculpture { right: 9px; top: 36px; }
   .switch-sculpture { right: 13px; top: 35px; }
   .space-sculpture { right: 28px; top: 36px; }
@@ -406,11 +410,12 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .hello-character::before { inset: 25px 10px; }
   .hello-copy h2 { font-size: 23px; margin-top: 8px; line-height: 1.6; }
   .hello-copy .eyebrow { font-size: 6px; letter-spacing: .14em; }
-  .hello-copy p { font-size: 11px; margin: 11px 0 16px; }
+  .hello-copy p { font-size: 12px; margin: 11px 0 16px; }
   .quiet-button { font-size: 11px; padding: 9px 13px; gap: 20px; }
   .site-footer { padding: 23px 0; }
   .footer-inner { flex-direction: column; align-items: flex-start; gap: 14px; }
-  .footer-links { width: 100%; justify-content: space-between; gap: 15px; font-size: 10px; }
+  .footer-links { width: 100%; justify-content: space-between; gap: 15px; font-size: 12px; }
+  .footer-links a, .footer-links button { padding: 12px 6px; margin: -12px -6px; }
   .dialog { width: calc(100% - 28px); max-height: calc(100svh - 28px); }
   .dialog-inner { padding: 32px 25px; }
   .dialog h2 { font-size: 25px; margin-top: 10px; }
@@ -424,7 +429,7 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
 @media (max-width: 360px) {
   .shell { width: calc(100% - 28px); }
   .header-right { gap: 10px; }
-  nav { gap: 10px; }
+  nav { gap: 10px; font-size: 13px; }
   .brand-words small { font-size: 5px; }
   .brand-words strong { font-size: 14px; }
   .title-message { font-size: 25px; }
@@ -439,7 +444,7 @@ h1 { margin: 27px 0 20px; font-weight: 500; }
   .hello-copy h2 { font-size: clamp(20px, 6.25vw, 23px); }
 }
 @media (max-width: 800px), (pointer: coarse) {
-  .pose-switch button { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+  .pose-switch button { min-width: 44px; min-height: 44px; flex-shrink: 0; border-radius: 22px; }
   .studio-controls button { min-width: 44px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
